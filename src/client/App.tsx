@@ -72,6 +72,7 @@ function App() {
     clearAllComments,
     generatePrompt,
     generateAllCommentsPrompt,
+    addReply,
   } = useDiffComments(
     diffData?.baseCommitish,
     diffData?.targetCommitish,
@@ -93,22 +94,48 @@ function App() {
         timestamp: comment.createdAt,
         codeContent: comment.codeSnapshot?.content,
         side: comment.position.side,
+        parentId: comment.parentId,
+        author: comment.author,
       })),
     [comments],
   );
 
   const commentsByFile = useMemo(() => {
     const map = new Map<string, Comment[]>();
-    normalizedComments.forEach((normalized) => {
-      const entry = map.get(normalized.file);
-      if (entry) {
-        entry.push(normalized);
-      } else {
-        map.set(normalized.file, [normalized]);
-      }
-    });
+    // Only group top-level comments by file (replies are shown nested)
+    normalizedComments
+      .filter((c) => !c.parentId)
+      .forEach((normalized) => {
+        const entry = map.get(normalized.file);
+        if (entry) {
+          entry.push(normalized);
+        } else {
+          map.set(normalized.file, [normalized]);
+        }
+      });
     return map;
   }, [normalizedComments]);
+
+  // Build replies map for passing to components
+  const repliesByParentId = useMemo(() => {
+    const map = new Map<string, Comment[]>();
+    normalizedComments
+      .filter((c) => c.parentId)
+      .forEach((reply) => {
+        const pid = reply.parentId ?? '';
+        const existing = map.get(pid) || [];
+        existing.push(reply);
+        map.set(pid, existing);
+      });
+    return map;
+  }, [normalizedComments]);
+
+  const handleAddReply = useCallback(
+    (parentId: string, body: string) => {
+      addReply(parentId, body);
+    },
+    [addReply],
+  );
 
   // Viewed files management
   const { viewedFiles, toggleFileViewed, clearViewedFiles } = useViewedFiles(
@@ -508,6 +535,8 @@ function App() {
         body: c.body,
         timestamp: c.createdAt,
         side: c.position.side,
+        parentId: c.parentId,
+        author: c.author,
       }));
       const data = JSON.stringify({ comments: transformedComments });
       fetch('/api/comments', {
@@ -533,6 +562,8 @@ function App() {
           body: c.body,
           timestamp: c.createdAt,
           side: c.position.side,
+          parentId: c.parentId,
+          author: c.author,
         }));
         // Use sendBeacon for reliable delivery during page unload
         const data = JSON.stringify({ comments: transformedComments });
@@ -933,6 +964,8 @@ function App() {
                     expandAllBetweenChunks={expandAllBetweenChunks}
                     prefetchFileContent={prefetchFileContent}
                     isExpandLoading={isExpandLoading}
+                    repliesByParentId={repliesByParentId}
+                    onAddReply={handleAddReply}
                   />
                 </div>
               );
@@ -953,20 +986,25 @@ function App() {
           isOpen={isCommentsListOpen}
           onClose={() => setIsCommentsListOpen(false)}
           onNavigate={handleNavigateToComment}
-          comments={comments.map((c) => ({
-            id: c.id,
-            file: c.filePath,
-            line:
-              typeof c.position.line === 'number' ?
-                c.position.line
-              : [c.position.line.start, c.position.line.end],
-            body: c.body,
-            timestamp: c.createdAt,
-            codeContent: c.codeSnapshot?.content,
-          }))}
+          comments={comments
+            .filter((c) => !c.parentId)
+            .map((c) => ({
+              id: c.id,
+              file: c.filePath,
+              line:
+                typeof c.position.line === 'number' ?
+                  c.position.line
+                : [c.position.line.start, c.position.line.end],
+              body: c.body,
+              timestamp: c.createdAt,
+              codeContent: c.codeSnapshot?.content,
+              author: c.author,
+            }))}
           onRemoveComment={removeComment}
           onGeneratePrompt={(comment) => generatePrompt(comment.id)}
           onUpdateComment={updateComment}
+          repliesByParentId={repliesByParentId}
+          onAddReply={handleAddReply}
         />
       </div>
     </WordHighlightProvider>

@@ -1,8 +1,10 @@
-import { Check, Edit2 } from 'lucide-react';
+import { Check, Edit2, MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
 import { type Comment } from '../../types/diff';
+
+import { CommentForm } from './CommentForm';
 
 interface InlineCommentProps {
   comment: Comment;
@@ -10,6 +12,8 @@ interface InlineCommentProps {
   onRemoveComment: (commentId: string) => void;
   onUpdateComment: (commentId: string, newBody: string) => void;
   onClick?: (e: React.MouseEvent) => void;
+  replies?: Comment[];
+  onAddReply?: (parentId: string, body: string) => void;
 }
 
 export function InlineComment({
@@ -18,10 +22,13 @@ export function InlineComment({
   onRemoveComment,
   onUpdateComment,
   onClick,
+  replies,
+  onAddReply,
 }: InlineCommentProps) {
   const [isCopied, setIsCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editedBody, setEditedBody] = useState(comment.body);
+  const [isReplying, setIsReplying] = useState(false);
 
   const handleCopyPrompt = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -59,6 +66,21 @@ export function InlineComment({
     onRemoveComment(comment.id);
   };
 
+  const handleReplyClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsReplying(true);
+  };
+
+  const handleSubmitReply = (body: string) => {
+    onAddReply?.(comment.id, body);
+    setIsReplying(false);
+    return Promise.resolve();
+  };
+
+  const handleCancelReply = () => {
+    setIsReplying(false);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
@@ -92,34 +114,118 @@ export function InlineComment({
     [isEditing, editedBody, comment.body],
   );
 
+  const isCliComment = comment.author?.type === 'cli';
+
   return (
-    <div
-      id={`comment-${comment.id}`}
-      className={`p-3 bg-github-bg-tertiary border border-yellow-600/50 rounded-md border-l-4 border-l-yellow-400 shadow-sm transition-all ${
-        onClick ? 'hover:shadow-md cursor-pointer' : ''
-      }`}
-      onClick={onClick}
-    >
-      <div className="flex items-center justify-between mb-2 gap-3">
-        <div className="flex items-center gap-2 text-xs text-github-text-secondary flex-1 min-w-0">
-          <span
-            className="font-mono px-1 py-0.5 rounded overflow-hidden text-ellipsis whitespace-nowrap"
-            style={{
-              backgroundColor: 'var(--color-yellow-path-bg)',
-              color: 'var(--color-yellow-path-text)',
-            }}
-          >
-            {comment.file}:
-            {Array.isArray(comment.line) ? `${comment.line[0]}-${comment.line[1]}` : comment.line}
-          </span>
+    <div>
+      <div
+        id={`comment-${comment.id}`}
+        className={`p-3 bg-github-bg-tertiary border border-yellow-600/50 rounded-md border-l-4 border-l-yellow-400 shadow-sm transition-all ${
+          onClick ? 'hover:shadow-md cursor-pointer' : ''
+        }`}
+        onClick={onClick}
+      >
+        <div className="flex items-center justify-between mb-2 gap-3">
+          <div className="flex items-center gap-2 text-xs text-github-text-secondary flex-1 min-w-0">
+            <span
+              className="font-mono px-1 py-0.5 rounded overflow-hidden text-ellipsis whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--color-yellow-path-bg)',
+                color: 'var(--color-yellow-path-text)',
+              }}
+            >
+              {comment.file}:
+              {Array.isArray(comment.line) ? `${comment.line[0]}-${comment.line[1]}` : comment.line}
+            </span>
+            {isCliComment && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                CLI
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {!isEditing && (
+              <>
+                <button
+                  onClick={handleCopyPrompt}
+                  className="text-xs px-2 py-1 rounded transition-all whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--color-yellow-btn-bg)',
+                    color: 'var(--color-yellow-btn-text)',
+                    border: '1px solid var(--color-yellow-btn-border)',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-hover-bg)';
+                    e.currentTarget.style.borderColor = 'var(--color-yellow-btn-hover-border)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-bg)';
+                    e.currentTarget.style.borderColor = 'var(--color-yellow-btn-border)';
+                  }}
+                  title="Copy prompt for AI coding agent"
+                >
+                  {isCopied ? 'Copied!' : 'Copy Prompt'}
+                </button>
+                {onAddReply && (
+                  <button
+                    onClick={handleReplyClick}
+                    className="text-xs p-1.5 bg-github-bg-tertiary text-github-text-secondary border border-github-border rounded hover:text-github-text-primary hover:bg-github-bg-primary transition-all"
+                    title="Reply"
+                  >
+                    <MessageSquare size={12} />
+                  </button>
+                )}
+                <button
+                  onClick={handleStartEdit}
+                  className="text-xs p-1.5 bg-github-bg-tertiary text-github-text-secondary border border-github-border rounded hover:text-github-text-primary hover:bg-github-bg-primary transition-all"
+                  title="Edit"
+                >
+                  <Edit2 size={12} />
+                </button>
+                <button
+                  onClick={handleRemove}
+                  className="text-xs p-1.5 bg-github-bg-tertiary text-green-600 border border-github-border rounded hover:bg-green-500/10 hover:border-green-600 transition-all"
+                  title="Resolve"
+                >
+                  <Check size={12} />
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {!isEditing && (
-            <>
+        {!isEditing ?
+          <div className="text-github-text-primary text-sm leading-6 whitespace-pre-wrap">
+            {comment.body}
+          </div>
+        : <div>
+            <textarea
+              value={editedBody}
+              onChange={(e) => setEditedBody(e.target.value)}
+              className="w-full text-github-text-primary text-sm leading-6 bg-github-bg-secondary border border-github-border rounded px-2 py-1 resize-none focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600/30"
+              rows={Math.max(2, editedBody.split('\n').length)}
+              placeholder="Edit your comment..."
+              autoFocus
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                // Stop propagation to prevent triggering parent keyboard handlers
+                e.stopPropagation();
+                handleKeyDown(e);
+              }}
+            />
+            <div className="flex gap-2 justify-end mt-2">
               <button
-                onClick={handleCopyPrompt}
-                className="text-xs px-2 py-1 rounded transition-all whitespace-nowrap"
+                type="button"
+                onClick={handleCancelEdit}
+                className="text-xs px-3 py-1.5 bg-github-bg-tertiary text-github-text-primary border border-github-border rounded hover:opacity-80 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveEdit}
+                className="text-xs px-3 py-1.5 rounded transition-all disabled:opacity-50"
                 style={{
                   backgroundColor: 'var(--color-yellow-btn-bg)',
                   color: 'var(--color-yellow-btn-text)',
@@ -133,80 +239,56 @@ export function InlineComment({
                   e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-bg)';
                   e.currentTarget.style.borderColor = 'var(--color-yellow-btn-border)';
                 }}
-                title="Copy prompt for AI coding agent"
+                disabled={!editedBody.trim()}
               >
-                {isCopied ? 'Copied!' : 'Copy Prompt'}
+                Submit
               </button>
-              <button
-                onClick={handleStartEdit}
-                className="text-xs p-1.5 bg-github-bg-tertiary text-github-text-secondary border border-github-border rounded hover:text-github-text-primary hover:bg-github-bg-primary transition-all"
-                title="Edit"
-              >
-                <Edit2 size={12} />
-              </button>
-              <button
-                onClick={handleRemove}
-                className="text-xs p-1.5 bg-github-bg-tertiary text-green-600 border border-github-border rounded hover:bg-green-500/10 hover:border-green-600 transition-all"
-                title="Resolve"
-              >
-                <Check size={12} />
-              </button>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        }
       </div>
 
-      {!isEditing ?
-        <div className="text-github-text-primary text-sm leading-6 whitespace-pre-wrap">
-          {comment.body}
+      {/* Replies */}
+      {replies && replies.length > 0 && (
+        <div className="ml-6 mt-2 space-y-2">
+          {replies.map((reply) => (
+            <div
+              key={reply.id}
+              className="p-2 bg-github-bg-tertiary border border-github-border rounded-md border-l-4 border-l-blue-400/50 shadow-sm"
+            >
+              <div className="flex items-center justify-between mb-1 gap-2">
+                <span className="text-[10px] text-github-text-muted">Reply</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemoveComment(reply.id);
+                    }}
+                    className="text-xs p-1 bg-github-bg-tertiary text-green-600 border border-github-border rounded hover:bg-green-500/10 hover:border-green-600 transition-all"
+                    title="Resolve"
+                  >
+                    <Check size={10} />
+                  </button>
+                </div>
+              </div>
+              <div className="text-github-text-primary text-sm leading-6 whitespace-pre-wrap">
+                {reply.body}
+              </div>
+            </div>
+          ))}
         </div>
-      : <div>
-          <textarea
-            value={editedBody}
-            onChange={(e) => setEditedBody(e.target.value)}
-            className="w-full text-github-text-primary text-sm leading-6 bg-github-bg-secondary border border-github-border rounded px-2 py-1 resize-none focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600/30"
-            rows={Math.max(2, editedBody.split('\n').length)}
-            placeholder="Edit your comment..."
-            autoFocus
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              // Stop propagation to prevent triggering parent keyboard handlers
-              e.stopPropagation();
-              handleKeyDown(e);
-            }}
+      )}
+
+      {/* Reply form */}
+      {isReplying && (
+        <div className="ml-6 mt-2">
+          <CommentForm
+            onSubmit={handleSubmitReply}
+            onCancel={handleCancelReply}
+            placeholder="Write a reply..."
           />
-          <div className="flex gap-2 justify-end mt-2">
-            <button
-              type="button"
-              onClick={handleCancelEdit}
-              className="text-xs px-3 py-1.5 bg-github-bg-tertiary text-github-text-primary border border-github-border rounded hover:opacity-80 transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveEdit}
-              className="text-xs px-3 py-1.5 rounded transition-all disabled:opacity-50"
-              style={{
-                backgroundColor: 'var(--color-yellow-btn-bg)',
-                color: 'var(--color-yellow-btn-text)',
-                border: '1px solid var(--color-yellow-btn-border)',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-hover-bg)';
-                e.currentTarget.style.borderColor = 'var(--color-yellow-btn-hover-border)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-bg)';
-                e.currentTarget.style.borderColor = 'var(--color-yellow-btn-border)';
-              }}
-              disabled={!editedBody.trim()}
-            >
-              Submit
-            </button>
-          </div>
         </div>
-      }
+      )}
     </div>
   );
 }

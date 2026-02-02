@@ -8,6 +8,7 @@ import pkg from '../../package.json' with { type: 'json' };
 import { startServer } from '../server/server.js';
 import { DiffMode } from '../types/watch.js';
 
+import { parseCliComment, type ParsedCliComment } from './commentParser.js';
 import {
   findUntrackedFiles,
   markFilesIntentToAdd,
@@ -54,6 +55,7 @@ interface CliOptions {
   pr?: string;
   clean?: boolean;
   includeUntracked?: boolean;
+  comment?: string[];
 }
 
 const program = new Command();
@@ -79,10 +81,30 @@ program
   .option('--pr <url>', 'GitHub PR URL to review (e.g., https://github.com/owner/repo/pull/123)')
   .option('--clean', 'start with a clean slate by clearing all existing comments')
   .option('--include-untracked', 'automatically include untracked files in diff')
+  .option(
+    '--comment <comment>',
+    'add a comment (format: "filepath:line body"), can be specified multiple times',
+    (value: string, prev: string[]) => {
+      prev.push(value);
+      return prev;
+    },
+    [] as string[],
+  )
   .action(async (commitish: string, compareWith: string | undefined, options: CliOptions) => {
     try {
       // Check if we should read from stdin
       const shouldReadStdin = !process.stdin.isTTY || commitish === '-';
+
+      // Parse CLI comments
+      let cliComments: ParsedCliComment[] | undefined;
+      if (options.comment && options.comment.length > 0) {
+        try {
+          cliComments = options.comment.map(parseCliComment);
+        } catch (error) {
+          console.error(error instanceof Error ? error.message : 'Invalid comment format');
+          process.exit(1);
+        }
+      }
 
       if (shouldReadStdin) {
         // Read unified diff from stdin
@@ -100,6 +122,7 @@ program
           openBrowser: options.open,
           mode: options.mode,
           clearComments: options.clean,
+          cliComments,
         });
 
         console.log(`\n🚀 difit server started on ${url}`);
@@ -206,6 +229,7 @@ program
         clearComments: options.clean,
         diffMode,
         repoPath,
+        cliComments,
       });
 
       console.log(`\n🚀 difit server started on ${url}`);

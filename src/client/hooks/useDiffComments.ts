@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 import { type DiffComment, type DiffSide } from '../../types/diff';
 import { formatCommentPrompt, formatAllCommentsPrompt } from '../../utils/commentFormatting';
@@ -21,6 +21,14 @@ export interface UseDiffCommentsReturn {
   clearAllComments: () => void;
   generatePrompt: (commentId: string) => string;
   generateAllCommentsPrompt: () => string;
+  addReply: (parentId: string, body: string) => DiffComment | null;
+  getReplies: (parentId: string) => DiffComment[];
+}
+
+interface CliCommentResponse {
+  filePath: string;
+  line: number | { start: number; end: number };
+  body: string;
 }
 
 export function useDiffComments(
@@ -31,6 +39,7 @@ export function useDiffComments(
   repositoryId?: string,
 ): UseDiffCommentsReturn {
   const [comments, setComments] = useState<DiffComment[]>([]);
+  const cliFetchedRef = useRef(false);
 
   // Load comments from storage when commitish changes
   useEffect(() => {
@@ -44,18 +53,58 @@ export function useDiffComments(
       repositoryId,
     );
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync state from external storage on prop change
-    setComments(loadedComments);
+    setComments((prev) => {
+      // Preserve CLI comments that were fetched separately
+      const cliComments = prev.filter((c) => c.author?.type === 'cli');
+      return [...loadedComments, ...cliComments];
+    });
   }, [baseCommitish, targetCommitish, currentCommitHash, branchToHash, repositoryId]);
 
-  // Save comments to storage
+  // Fetch CLI comments once on mount
+  useEffect(() => {
+    if (cliFetchedRef.current) return;
+    cliFetchedRef.current = true;
+
+    if (typeof fetch === 'undefined') return;
+
+    fetch('/api/cli-comments')
+      .then((res) =>
+        res.ok ? (res.json() as Promise<CliCommentResponse[]>) : ([] as CliCommentResponse[]),
+      )
+      .then((cliComments) => {
+        if (!Array.isArray(cliComments) || cliComments.length === 0) return;
+
+        const newCliComments: DiffComment[] = cliComments.map((c) => ({
+          id: crypto.randomUUID(),
+          filePath: c.filePath,
+          body: c.body,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          position: {
+            side: 'new' as DiffSide,
+            line: c.line,
+          },
+          author: { type: 'cli' as const },
+        }));
+
+        setComments((prev) => [...prev, ...newCliComments]);
+      })
+      .catch(() => {
+        // Silently ignore fetch errors
+      });
+  }, []);
+
+  // Save comments to storage (only non-CLI comments)
   const saveComments = useCallback(
     (newComments: DiffComment[]) => {
       if (!baseCommitish || !targetCommitish) return;
 
+      // Only persist non-CLI comments to localStorage
+      const persistableComments = newComments.filter((c) => c.author?.type !== 'cli');
       storageService.saveComments(
         baseCommitish,
         targetCommitish,
-        newComments,
+        persistableComments,
         currentCommitHash,
         branchToHash,
         repositoryId,
@@ -81,6 +130,7 @@ export function useDiffComments(
           content: '',
           language: getLanguageFromPath(params.filePath),
         },
+        author: { type: 'human' },
       };
 
       const newComments = [...comments, newComment];
@@ -90,9 +140,40 @@ export function useDiffComments(
     [comments, saveComments],
   );
 
+  const addReply = useCallback(
+    (parentId: string, body: string): DiffComment | null => {
+      const parent = comments.find((c) => c.id === parentId);
+      if (!parent) return null;
+
+      const reply: DiffComment = {
+        id: crypto.randomUUID(),
+        filePath: parent.filePath,
+        body,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        position: { ...parent.position },
+        parentId,
+        author: { type: 'human' },
+      };
+
+      const newComments = [...comments, reply];
+      saveComments(newComments);
+      return reply;
+    },
+    [comments, saveComments],
+  );
+
+  const getReplies = useCallback(
+    (parentId: string): DiffComment[] => {
+      return comments.filter((c) => c.parentId === parentId);
+    },
+    [comments],
+  );
+
   const removeComment = useCallback(
     (commentId: string) => {
-      const newComments = comments.filter((c) => c.id !== commentId);
+      // Remove the comment and all its replies (cascade delete)
+      const newComments = comments.filter((c) => c.id !== commentId && c.parentId !== commentId);
       saveComments(newComments);
     },
     [comments, saveComments],
@@ -122,13 +203,18 @@ export function useDiffComments(
           comment.position.line
         : [comment.position.line.start, comment.position.line.end];
 
-      return formatCommentPrompt(comment.filePath, line, comment.body);
+      const replies = comments.filter((c) => c.parentId === commentId).map((r) => r.body);
+
+      return formatCommentPrompt(comment.filePath, line, comment.body, replies);
     },
     [comments],
   );
 
   const generateAllCommentsPrompt = useCallback((): string => {
-    const transformedComments = comments.map((comment) => ({
+    // Only top-level comments
+    const topLevelComments = comments.filter((c) => !c.parentId);
+
+    const transformedComments = topLevelComments.map((comment) => ({
       id: comment.id,
       file: comment.filePath,
       line:
@@ -139,7 +225,17 @@ export function useDiffComments(
       timestamp: comment.createdAt,
     }));
 
-    return formatAllCommentsPrompt(transformedComments);
+    const repliesMap = new Map<string, string[]>();
+    comments
+      .filter((c) => c.parentId)
+      .forEach((reply) => {
+        const pid = reply.parentId ?? '';
+        const existing = repliesMap.get(pid) || [];
+        existing.push(reply.body);
+        repliesMap.set(pid, existing);
+      });
+
+    return formatAllCommentsPrompt(transformedComments, repliesMap);
   }, [comments]);
 
   return {
@@ -150,5 +246,7 @@ export function useDiffComments(
     clearAllComments,
     generatePrompt,
     generateAllCommentsPrompt,
+    addReply,
+    getReplies,
   };
 }

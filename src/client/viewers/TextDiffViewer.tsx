@@ -23,6 +23,8 @@ export function TextDiffViewer({
   onLineClick,
   commentTrigger,
   onCommentTriggerHandled,
+  repliesByParentId,
+  onAddReply,
 }: DiffViewerBodyProps) {
   const renderExpandButton = (
     position: 'top' | 'middle' | 'bottom',
@@ -114,6 +116,8 @@ export function TextDiffViewer({
                 }
                 onCommentTriggerHandled={onCommentTriggerHandled}
                 filename={file.path}
+                repliesByParentId={repliesByParentId}
+                onAddReply={onAddReply}
               />
             </div>
 

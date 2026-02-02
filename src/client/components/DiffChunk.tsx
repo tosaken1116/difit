@@ -47,6 +47,8 @@ interface DiffChunkProps {
   commentTrigger?: { fileIndex: number; chunkIndex: number; lineIndex: number } | null;
   onCommentTriggerHandled?: () => void;
   filename?: string;
+  repliesByParentId?: Map<string, Comment[]>;
+  onAddReply?: (parentId: string, body: string) => void;
 }
 
 export const DiffChunk = memo(function DiffChunk({
@@ -65,6 +67,8 @@ export const DiffChunk = memo(function DiffChunk({
   commentTrigger,
   onCommentTriggerHandled,
   filename,
+  repliesByParentId,
+  onAddReply,
 }: DiffChunkProps) {
   const [startLine, setStartLine] = useState<number | null>(null);
   const [endLine, setEndLine] = useState<number | null>(null);
@@ -281,6 +285,8 @@ export const DiffChunk = memo(function DiffChunk({
         filename={filename}
         commentTrigger={commentTrigger}
         onCommentTriggerHandled={onCommentTriggerHandled}
+        repliesByParentId={repliesByParentId}
+        onAddReply={onAddReply}
       />
     );
   }
@@ -397,6 +403,8 @@ export const DiffChunk = memo(function DiffChunk({
                               onGeneratePrompt={onGeneratePrompt}
                               onRemoveComment={onRemoveComment}
                               onUpdateComment={onUpdateComment}
+                              replies={repliesByParentId?.get(comment.id)}
+                              onAddReply={onAddReply}
                             />
                           </div>
                         </div>

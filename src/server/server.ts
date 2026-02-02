@@ -7,6 +7,8 @@ import open from 'open';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+import type { ParsedCliComment } from '../cli/commentParser.js';
 import { type DiffMode } from '../types/watch.js';
 import { formatCommentsOutput } from '../utils/commentFormatting.js';
 import { getFileExtension } from '../utils/fileUtils.js';
@@ -33,6 +35,7 @@ interface ServerOptions {
   clearComments?: boolean;
   diffMode?: DiffMode;
   repoPath?: string;
+  cliComments?: ParsedCliComment[];
 }
 
 export async function startServer(
@@ -302,6 +305,14 @@ export async function startServer(
     } else {
       res.send('');
     }
+  });
+
+  app.get('/api/cli-comments', (_req, res) => {
+    if (!options.cliComments || options.cliComments.length === 0) {
+      res.json([]);
+      return;
+    }
+    res.json(options.cliComments);
   });
 
   // Function to output comments when server shuts down

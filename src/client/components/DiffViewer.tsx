@@ -61,6 +61,8 @@ interface DiffViewerProps {
   ) => void;
   commentTrigger?: { fileIndex: number; chunkIndex: number; lineIndex: number } | null;
   onCommentTriggerHandled?: () => void;
+  repliesByParentId?: Map<string, Comment[]>;
+  onAddReply?: (parentId: string, body: string) => void;
 }
 
 type LineRange = { start: number; end: number };
@@ -188,6 +190,8 @@ export const DiffViewer = memo(function DiffViewer({
   expandAllBetweenChunks,
   prefetchFileContent,
   isExpandLoading,
+  repliesByParentId,
+  onAddReply,
 }: DiffViewerProps) {
   const isCollapsed = collapsedFiles.has(file.path);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -321,6 +325,8 @@ export const DiffViewer = memo(function DiffViewer({
     onLineClick,
     commentTrigger,
     onCommentTriggerHandled,
+    repliesByParentId,
+    onAddReply,
   };
 
   return (

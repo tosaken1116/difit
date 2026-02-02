@@ -55,6 +55,11 @@ export interface DiffResponse {
 
 export type LineNumber = number | [number, number];
 
+export interface CommentAuthor {
+  type: 'human' | 'cli';
+  label?: string;
+}
+
 export interface Comment {
   id: string;
   file: string;
@@ -63,6 +68,8 @@ export interface Comment {
   timestamp: string;
   codeContent?: string; // The actual code content for this line
   side?: DiffSide; // Which side the comment is on
+  parentId?: string; // Parent comment ID (undefined = top-level)
+  author?: CommentAuthor;
 }
 
 export interface LineSelection {
@@ -90,6 +97,9 @@ export interface DiffComment {
     content: string;
     language?: string; // inferred from file extension
   };
+
+  parentId?: string; // Parent comment ID (undefined = top-level)
+  author?: CommentAuthor;
 }
 
 export interface ViewedFileRecord {

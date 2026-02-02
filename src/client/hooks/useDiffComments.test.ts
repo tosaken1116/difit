@@ -22,9 +22,22 @@ vi.mock('../utils/diffUtils', () => ({
   }),
 }));
 
+// Mock fetch for CLI comments endpoint
+const mockFetch = vi.fn(() =>
+  Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve([]),
+  }),
+);
+vi.stubGlobal('fetch', mockFetch);
+
 describe('useDiffComments', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve([]),
+    });
   });
 
   describe('generatePrompt', () => {

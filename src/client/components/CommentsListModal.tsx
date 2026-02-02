@@ -14,6 +14,8 @@ interface CommentsListModalProps {
   onRemoveComment: (commentId: string) => void;
   onGeneratePrompt: (comment: Comment) => string;
   onUpdateComment: (commentId: string, newBody: string) => void;
+  repliesByParentId?: Map<string, Comment[]>;
+  onAddReply?: (parentId: string, body: string) => void;
 }
 
 export function CommentsListModal({
@@ -24,6 +26,8 @@ export function CommentsListModal({
   onRemoveComment,
   onGeneratePrompt,
   onUpdateComment,
+  repliesByParentId,
+  onAddReply,
 }: CommentsListModalProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const commentRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -173,6 +177,8 @@ export function CommentsListModal({
                         onGeneratePrompt={onGeneratePrompt}
                         onRemoveComment={onRemoveComment}
                         onUpdateComment={onUpdateComment}
+                        replies={repliesByParentId?.get(comment.id)}
+                        onAddReply={onAddReply}
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedIndex(index);

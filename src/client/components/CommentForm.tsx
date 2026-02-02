@@ -3,9 +3,10 @@ import React, { useState } from 'react';
 interface CommentFormProps {
   onSubmit: (body: string) => Promise<void>;
   onCancel: () => void;
+  placeholder?: string;
 }
 
-export function CommentForm({ onSubmit, onCancel }: CommentFormProps) {
+export function CommentForm({ onSubmit, onCancel, placeholder }: CommentFormProps) {
   const [body, setBody] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -55,7 +56,7 @@ export function CommentForm({ onSubmit, onCancel }: CommentFormProps) {
         value={body}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="Leave a comment..."
+        placeholder={placeholder || 'Leave a comment...'}
         rows={3}
         autoFocus
         disabled={isSubmitting}

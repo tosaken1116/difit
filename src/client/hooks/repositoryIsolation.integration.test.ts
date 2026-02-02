@@ -30,10 +30,23 @@ vi.mock('../services/StorageService', () => ({
   },
 }));
 
+// Mock fetch for CLI comments endpoint
+const mockFetch = vi.fn(() =>
+  Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve([]),
+  }),
+);
+vi.stubGlobal('fetch', mockFetch);
+
 describe('Repository Isolation Integration Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockStorage.clear();
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve([]),
+    });
   });
 
   describe('useDiffComments - Repository Isolation', () => {

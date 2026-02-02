@@ -44,6 +44,8 @@ export type DiffViewerBodyProps = {
   ) => void;
   commentTrigger?: { fileIndex: number; chunkIndex: number; lineIndex: number } | null;
   onCommentTriggerHandled?: () => void;
+  repliesByParentId?: Map<string, Comment[]>;
+  onAddReply?: (parentId: string, body: string) => void;
 };
 
 export type DiffViewerRegistration = {

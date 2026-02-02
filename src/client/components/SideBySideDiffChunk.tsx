@@ -47,6 +47,8 @@ interface SideBySideDiffChunkProps {
   commentTrigger?: { fileIndex: number; chunkIndex: number; lineIndex: number } | null;
   onCommentTriggerHandled?: () => void;
   filename?: string;
+  repliesByParentId?: Map<string, Comment[]>;
+  onAddReply?: (parentId: string, body: string) => void;
 }
 
 interface SideBySideLine {
@@ -96,6 +98,8 @@ export function SideBySideDiffChunk({
   commentTrigger,
   onCommentTriggerHandled,
   filename,
+  repliesByParentId,
+  onAddReply,
 }: SideBySideDiffChunkProps) {
   const [startLine, setStartLine] = useState<LineSelection | null>(null);
   const [endLine, setEndLine] = useState<LineSelection | null>(null);
@@ -619,6 +623,8 @@ export function SideBySideDiffChunk({
                                 onGeneratePrompt={onGeneratePrompt}
                                 onRemoveComment={onRemoveComment}
                                 onUpdateComment={onUpdateComment}
+                                replies={repliesByParentId?.get(comment.id)}
+                                onAddReply={onAddReply}
                               />
                             </div>
                           </div>
